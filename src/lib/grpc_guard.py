@@ -94,6 +94,13 @@ class Guard:
                 )
             tokens.append(bytes.fromhex(text))
 
+        # "," or the like: someone meant to ask for a token. Going on without
+        # one would open what they think is shut.
+        if not tokens and _set(config, TOKENS):
+            raise ValueError(
+                f"{TOKENS} is set but holds no entry: write the SHA-256 of each token "
+                "(64 hexadecimal digits), or take the setting out"
+            )
         if tokens and identity is None and not _is_loopback(grpc_host):
             raise ValueError(
                 f"{TOKENS} is set, but gRPC listens on `{grpc_host}` without TLS: tokens would cross the "

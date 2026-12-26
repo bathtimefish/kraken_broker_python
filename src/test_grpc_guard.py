@@ -46,6 +46,9 @@ class Settings(unittest.TestCase):
             Guard.from_config({TOKENS: sha("t")}, "192.168.1.20:50051")
         for here in ["127.0.0.1:50051", "[::1]:50051", "localhost:50051"]:
             Guard.from_config({TOKENS: sha("t")}, here)
+        # set, but with no entry in it: not the same as not set
+        with self.assertRaisesRegex(ValueError, "holds no entry"):
+            Guard.from_config({TOKENS: " , "}, "127.0.0.1:50051")
         with self.assertRaisesRegex(ValueError, "64 hexadecimal digits"):
             Guard.from_config({TOKENS: "the-token-itself"}, "127.0.0.1:50051")
         with self.assertRaisesRegex(ValueError, "go together"):
