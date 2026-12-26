@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from collections.abc import Sequence
 from typing import cast
 
@@ -13,6 +14,7 @@ from lib import kraken_pb2
 from lib import kraken_pb2_grpc
 from lib.broker import Broker
 from lib.config_manager import ConfigManager
+from lib.grpc_guard import Guard, TokenInterceptor
 
 logging.basicConfig(format='%(asctime)s %(message)s', level=logging.DEBUG)
 logger = logging.getLogger(__name__)
@@ -78,8 +80,16 @@ class KrakenServiceServicer(kraken_pb2_grpc.KrakenServiceServicer):
         return valid_response
 
 async def serve():
+    config = ConfigManager().get()
+    grpc_host = config["KRAKENB_GRPC_HOST"]
+    # Optional TLS and tokens on the gRPC server. A setting that cannot be used
+    # stops the start: going on would take tokens in plaintext, or serve no one.
     try:
-        config = ConfigManager().get()
+        guard = Guard.from_config(config, grpc_host or "")
+    except ValueError as e:
+        logger.error(e)
+        sys.exit(2)
+    try:
         servicer = KrakenServiceServicer(brokers=BrokerManager().brokers)
         # grpc server options
         server_options = [
@@ -91,13 +101,12 @@ async def serve():
             ('grpc.max_receive_message_length', 16 * 1024 * 1024),  # 16MB
             ('grpc.max_send_message_length', 16 * 1024 * 1024),     # 16MB
         ]
-        server = grpc.aio.server(options=server_options, maximum_concurrent_rpcs=1000, interceptors=[CountingInterceptor()]) 
+        server = grpc.aio.server(options=server_options, maximum_concurrent_rpcs=1000, interceptors=[TokenInterceptor(guard), CountingInterceptor()])
         kraken_pb2_grpc.add_KrakenServiceServicer_to_server(servicer, server)
         # rise the server on port 5051
-        grpc_host = config["KRAKENB_GRPC_HOST"] 
-        server.add_insecure_port(grpc_host)
+        guard.add_port(server, grpc_host)
         logger.info('KRAKEN BROKER - Highlevel IoT data router was started.')
-        logger.info("gRPC server was started on `%s`" % grpc_host)
+        logger.info("gRPC server was started on `%s` (%s)" % (grpc_host, guard.describe()))
         if (int(config["KRAKENB_DEBUG"]) > 0):
             logger.info("KRAKEN BROKER is running as debug mode.")
         await server.start()

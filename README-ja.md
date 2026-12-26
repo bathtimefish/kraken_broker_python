@@ -101,6 +101,9 @@ kind=collector, provider=webhook, payload={"id":"101", "name":"env-sensor", "tem
 Brokerの機能は環境変数で設定します。現在以下の環境変数が定義されています
 
 - `KRAKENB_GRPC_HOST`
+- `KRAKENB_GRPC_TLS_CERT_PATH`
+- `KRAKENB_GRPC_TLS_KEY_PATH`
+- `KRAKENB_GRPC_TOKEN_SHA256`
 - `KRAKENB_INFLUXDB_HOST`
 - `KRAKENB_INFLUXDB_API_TOKEN`
 - `KRAKENB_INFLUXDB_ORG`
@@ -121,6 +124,20 @@ gRPC ServerのURLを指定します。多くの場合次のような設定で良
 ```
 KRAKENB_GRPC_HOST=[::]:50051
 ```
+### gRPCサーバーのTLSとトークン（任意）
+既定では、gRPCサーバーは平文で、届く相手なら誰からでも受け取ります。別のホストのCollectorから送らせるときに、TLSとトークンを付けられます。片方だけでも使えます。
+```bash
+KRAKENB_GRPC_TLS_CERT_PATH=/etc/kraken_broker/grpc-cert.pem
+KRAKENB_GRPC_TLS_KEY_PATH=/etc/kraken_broker/grpc-key.pem
+KRAKENB_GRPC_TOKEN_SHA256=<16進64桁>[,<16進64桁>...]
+```
+- `KRAKENB_GRPC_TLS_CERT_PATH`・`KRAKENB_GRPC_TLS_KEY_PATH`: PEMの証明書（チェーン）と鍵。両方を設定するとTLSだけで受けます。起動のときに読みます。
+- `KRAKENB_GRPC_TOKEN_SHA256`: 送ってよいトークンそれぞれのSHA-256をカンマ区切りで（2つ並べれば、Collectorを止めずにトークンを入れ替えられます）。Collectorはトークンを `authorization: Bearer <トークン>` で示します（`KRKNC_BROKER_TOKEN`）。知っているトークンの無い要求は `UNAUTHENTICATED` で断り、どのbrokerにも渡しません。断ったことは1分に1度までログに出します。
+- トークンとそのSHA-256は、例えば `openssl rand -hex 32` と `printf %s "<トークン>" | sha256sum` で作れます。
+- トークンを平文でよそのホストから受けることはしません。トークンを設定していて、TLSが無く、アドレスが自分自身（`127.0.0.1`・`[::1]`・`localhost`）でないとき、brokerは設定を知らせて起動しません（終了コード2）。
+- Collectorの側: `KRKNC_BROKER_HOST=https://…`・`KRKNC_BROKER_CA_PATH`・`KRKNC_BROKER_TOKEN`（kraken_collectorのREADME）。
+- テスト: `cd src && python -m unittest test_grpc_guard`
+
 ## InfluxDB
 [InfluxDB adapter](https://github.com/bathtimefish/kraken_broker_python/blob/main/src/adapters/influxdb.py)を利用する場合、`KRAKENB_INFLUXDB_HOST` `KRAKENB_INFLUXDB_API_TOKEN` `KRAKENB_INFLUXDB_ORG` `KRAKENB_INFLUXDB_BUCKET` を設定することで利用できます。
 ### KRAKENB_INFLUXDB_HOST

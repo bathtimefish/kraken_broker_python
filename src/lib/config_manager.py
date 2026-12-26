@@ -7,6 +7,9 @@ class ConfigManager:
         self.param_names = [
             "KRAKENB_DEBUG",
             "KRAKENB_GRPC_HOST",
+            "KRAKENB_GRPC_TLS_CERT_PATH",
+            "KRAKENB_GRPC_TLS_KEY_PATH",
+            "KRAKENB_GRPC_TOKEN_SHA256",
             "KRAKENB_INFLUXDB_HOST",
             "KRAKENB_INFLUXDB_API_TOKEN",
             "KRAKENB_INFLUXDB_ORG",

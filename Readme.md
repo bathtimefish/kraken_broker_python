@@ -100,6 +100,9 @@ kind=collector, provider=webhook, payload={"id":"101", "name":"env-sensor", "tem
 The functionality of the broker is configured through environment variables. Currently, the following environment variables are defined:
 
 - `KRAKENB_GRPC_HOST`
+- `KRAKENB_GRPC_TLS_CERT_PATH`
+- `KRAKENB_GRPC_TLS_KEY_PATH`
+- `KRAKENB_GRPC_TOKEN_SHA256`
 - `KRAKENB_INFLUXDB_HOST`
 - `KRAKENB_INFLUXDB_API_TOKEN`
 - `KRAKENB_INFLUXDB_ORG`
@@ -119,6 +122,20 @@ Specify the gRPC Server URL. In most cases, the following setting should be suff
 ```bash
 KRAKENB_GRPC_HOST=[::]:50051
 ```
+
+### TLS and tokens on the gRPC server (optional)
+By default the gRPC server is plaintext and takes data from anyone who can reach it. For collectors on other hosts you can add TLS and tokens; each works without the other.
+```bash
+KRAKENB_GRPC_TLS_CERT_PATH=/etc/kraken_broker/grpc-cert.pem
+KRAKENB_GRPC_TLS_KEY_PATH=/etc/kraken_broker/grpc-key.pem
+KRAKENB_GRPC_TOKEN_SHA256=<64 hex digits>[,<64 hex digits>...]
+```
+- `KRAKENB_GRPC_TLS_CERT_PATH` and `KRAKENB_GRPC_TLS_KEY_PATH`: the PEM certificate (chain) and key. With both set the broker serves TLS only. They are read at startup.
+- `KRAKENB_GRPC_TOKEN_SHA256`: the SHA-256 of each token that may send, comma-separated (two entries let you change a token without stopping the collectors). The collector shows its token as `authorization: Bearer <token>` (`KRKNC_BROKER_TOKEN`); a request without a known one is refused with `UNAUTHENTICATED` and reaches no broker. Refusals are logged at most once a minute.
+- Make a token and its SHA-256 with, for example, `openssl rand -hex 32` and `printf %s "<token>" | sha256sum`.
+- Tokens are not taken in plaintext from other hosts: with tokens set, no TLS, and an address that is not this host (`127.0.0.1`, `[::1]`, `localhost`), the broker reports the setting and does not start (exit code 2).
+- On the collector: `KRKNC_BROKER_HOST=https://…`, `KRKNC_BROKER_CA_PATH` and `KRKNC_BROKER_TOKEN` (see kraken_collector's README).
+- Tests: `cd src && python -m unittest test_grpc_guard`.
 
 ## InfluxDB
 The [InfluxDB adapter](https://github.com/bathtimefish/kraken_broker_python/blob/main/src/adapters/influxdb.py) can be used by setting `KRAKENB_INFLUXDB_HOST`, `KRAKENB_INFLUXDB_API_TOKEN`, `KRAKENB_INFLUXDB_ORG`, and `KRAKENB_INFLUXDB_BUCKET`.
